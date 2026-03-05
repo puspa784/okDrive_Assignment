@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>okDriver Fleet Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial; margin: 20px; background: #f0f0f0; }
+        .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 20px; }
+        .metric { background: white; padding: 20px; border-radius: 8px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .alert { background: #ff4444 !important; color: white; }
+        #video-feed { width: 100%; height: 300px; margin-bottom: 20px; }
+        .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Live Fleet Monitoring Dashboard</h1>
+    
+    <div id="video-feed">
+        <iframe width="100%" height="100%" src="https://www.w3schools.com/html/mov_bbb.mp4" frameborder="0" allowfullscreen></iframe>
+    </div>
+    
+    <div class="metrics">
+        <div class="metric"><h2 id="total-trips">15</h2><p>Total Trips</p></div>
+        <div class="metric"><h2 id="live-drivers">5</h2><p>Live Drivers</p></div>
+        <div class="metric"><h2 id="violations">23</h2><p>Violations</p></div>
+        <div class="metric"><h2 id="risk-score">72</h2><p>Risk Score</p></div>
+    </div>
+    
+    <div class="charts">
+        <canvas id="eventsChart"></canvas>
+        <canvas id="speedChart"></canvas>
+    </div>
+
+    <script>
+        const ws = new WebSocket('ws://localhost:8000/ws');
+        let violations = 23, riskScore = 72, liveDrivers = 5, totalTrips = 15;
+        const ctx1 = document.getElementById('eventsChart').getContext('2d');
+        const ctx2 = document.getElementById('speedChart').getContext('2d');
+        const eventsChart = new Chart(ctx1, { type: 'bar', data: { labels: [], datasets: [{ label: 'Events', data: [] }] } });
+        const speedChart = new Chart(ctx2, { type: 'line', data: { labels: [], datasets: [{ label: 'Speed', data: [] }] } });
+
+        ws.onmessage = function(event) {
+            const [driverId, eventType, speed] = event.data.split(',');
+            // Update metrics
+            if (speed > 80) {
+                violations++;
+                document.getElementById('violations').textContent = violations;
+                const alertDiv = document.querySelector('.metric:nth-child(3)');
+                alertDiv.classList.add('alert');
+            }
+            if (violations % 3 === 0) riskScore += 5;
+            document.getElementById('risk-score').textContent = riskScore;
+            
+            // Update charts
+            const now = new Date().toLocaleTimeString();
+            eventsChart.data.labels.push(now); eventsChart.data.datasets[0].data.push(1);
+            speedChart.data.labels.push(now); speedChart.data.datasets[0].data.push(parseFloat(speed));
+            eventsChart.update(); speedChart.update();
+            if (eventsChart.data.labels.length > 10) {
+                eventsChart.data.labels.shift(); eventsChart.data.datasets[0].data.shift();
+                speedChart.data.labels.shift(); speedChart.data.datasets[0].data.shift();
+            }
+        };
+    </script>
+</body>
+</html>
